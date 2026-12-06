@@ -734,7 +734,7 @@ function seatStatsHTML(s, compact = false) {
 function seatCam(cam, s, yawOff = 0, pitchOff = 0) { cam.position.set(s.x, s.y + EYE_SEAT, s.z + 0.1); const yaw = Math.atan2(-(SCREEN.x - s.x), -(SCREEN.z - s.z)) + yawOff; const pitch = Math.atan2(SCREEN.y - (s.y + EYE_SEAT), s.z - SCREEN.z) * 0.6 + pitchOff; cam.rotation.set(0, 0, 0, 'YXZ'); cam.rotation.y = yaw; cam.rotation.x = pitch; }
 function openPOV(id) {
   const s = SEAT_BY_ID[id]; app.povSeat = s; app.mode = 'pov'; app.yaw = 0; app.pitch = 0; // yaw/pitch는 오프셋으로 사용
-  startRendering(); $('#booking').classList.remove('show'); $('#hud').classList.remove('show'); $('#povbar').classList.add('show'); $('#povSingle').style.display = 'flex'; $('#povCompare').style.display = 'none'; $('#cmpdivider').style.display = 'none';
+  startRendering(); $('#home').classList.remove('show'); $('#booking').classList.remove('show'); $('#hud').classList.remove('show'); $('#povbar').classList.add('show'); $('#povSingle').style.display = 'flex'; $('#povCompare').style.display = 'none'; $('#cmpdivider').style.display = 'none';
   setOccupants(bk.sold); setHouse(true, true); app.show = false;
   $('#povTitle').innerHTML = `<b>${s.id}</b> 좌석에서 본 시야 <span class="mut">· 드래그로 둘러보기</span><br><small>${s.ri === 5 ? '시선 일치 열(F)' : s.ri >= 3 && s.ri <= 7 && s.num >= 3 && s.num <= 10 ? '추천 구역(D~H열 3~10번)' : ''}</small>`;
   $('#povStats').innerHTML = seatStatsHTML(s);
@@ -749,7 +749,7 @@ function backToMap() { app.mode = 'booking'; $('#povbar').classList.remove('show
 function openCompare() {
   const [a, b] = bk.compare.map(id => SEAT_BY_ID[id]); if (!a || !b) return;
   app.cmp = [a, b]; app.mode = 'compare'; app.yaw = 0; app.pitch = 0; startRendering();
-  $('#booking').classList.remove('show'); $('#povbar').classList.add('show'); $('#povSingle').style.display = 'none'; $('#povCompare').style.display = 'flex'; $('#cmpdivider').style.display = 'block';
+  $('#home').classList.remove('show'); $('#booking').classList.remove('show'); $('#povbar').classList.add('show'); $('#povSingle').style.display = 'none'; $('#povCompare').style.display = 'flex'; $('#cmpdivider').style.display = 'block';
   setOccupants(bk.sold); setHouse(true, true);
   $('#povCompare').innerHTML = [a, b].map(s => `<div><div class="povtitle" style="margin-bottom:8px"><b>${s.id}</b> <span class="mut">${s.ri === 5 ? '시선 일치 열' : ''}</span></div><div class="stats">${seatStatsHTML(s)}</div><div class="row" style="margin-top:8px"><button class="primary" data-pick="${s.id}">${bk.seats.includes(s.id) ? '선택됨 ✓' : '이 좌석 선택'}</button><button data-pov="${s.id}">이 좌석만 보기</button></div></div>`).join('') + `<div style="flex:0 0 auto;display:flex;align-items:flex-end"><button id="cmpBack">지도로 돌아가기</button></div>`;
   $('#povCompare').querySelectorAll('[data-pick]').forEach(btn => btn.onclick = () => { const id = btn.dataset.pick; if (!bk.seats.includes(id)) { if (bk.seats.length >= total()) return toast(`인원(${total()}명)만큼만 고를 수 있습니다`); bk.seats.push(id); } backToMap(); });
@@ -772,7 +772,7 @@ function drawScreen(dt) {
       sctx.fillStyle = '#ddd'; sctx.font = '42px sans-serif'; sctx.fillText('연남 1관 · 4DX', W / 2, H / 2 + 40);
       sctx.fillStyle = '#777'; sctx.font = '26px sans-serif'; sctx.fillText('잠시 후 상영이 시작됩니다 · 이미지나 영상을 끌어다 놓으면 이 스크린에 나옵니다', W / 2, H / 2 + 110);
     } else {
-      S.showT += dt; const t = S.showT;
+      S.showT += app.raw ?? dt; const t = S.showT;
       if (t < 4) { // 카운트다운
         sctx.fillStyle = '#000'; sctx.fillRect(0, 0, W, H); const n = Math.ceil(4 - t); sctx.strokeStyle = '#fff'; sctx.lineWidth = 6; sctx.beginPath(); sctx.arc(W / 2, H / 2, 160, -Math.PI / 2, -Math.PI / 2 + (t % 1) * Math.PI * 2); sctx.stroke(); sctx.fillStyle = '#fff'; sctx.font = 'bold 200px sans-serif'; sctx.textAlign = 'center'; sctx.textBaseline = 'middle'; sctx.fillText(n, W / 2, H / 2);
       } else { // 추상 영상 + 타이틀
@@ -816,9 +816,9 @@ $('#mFx').onclick = () => { app.fx = !app.fx; $('#mFx').textContent = app.fx ? '
 function fxOff() { fx.wind.style.opacity = 0; fx.water.style.opacity = 0; fx.label.style.opacity = 0; fx.cur = null; }
 function stepFx(dt) {
   if (!(app.mode === 'seated' && app.show && app.fx && app.screen.showT > 4)) { return 0; }
-  fx.next -= dt;
+  const rdt = app.raw ?? dt; fx.next -= rdt;
   if (fx.next <= 0 && !fx.cur) { fx.cur = Math.random() < 0.6 ? 'wind' : 'water'; fx.until = 1.6 + Math.random() * 1.4; fx[fx.cur].style.opacity = 1; fx.label.textContent = fx.cur === 'wind' ? '💨 바람' : '💧 물'; fx.label.style.opacity = 1; }
-  if (fx.cur) { fx.until -= dt; if (fx.until <= 0) { fxOff(); fx.next = 4 + Math.random() * 6; } }
+  if (fx.cur) { fx.until -= rdt; if (fx.until <= 0) { fxOff(); fx.next = 4 + Math.random() * 6; } }
   // 모션: 화면 밝기 변화 + 주기적 흔들림
   const dl = Math.abs((app.screen.lum ?? 0) - (app.screen.prevLum ?? 0));
   return 0.012 * Math.sin(app.t * 7.3) + 0.018 * Math.sin(app.t * 2.1) + dl * 0.6;
@@ -865,7 +865,7 @@ function startRendering() { if (!raf) { last = performance.now(); raf = requestA
 function stopRendering() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
 function loop(now) {
   raf = requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; app.t += dt;
+  const raw = Math.min(1, (now - last) / 1000); const dt = Math.min(0.05, raw); last = now; app.t += dt; app.raw = raw;
   app.lightVal = lerp(app.lightVal, app.lightTarget, Math.min(1, dt * 1.8)); applyLights(app.lightVal);
   drawScreen(dt);
   const m = app.mode;
@@ -893,7 +893,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 // 첫 프레임을 그려 셰이더를 미리 컴파일 (로딩 화면 뒤에서)
 drawScreen(0); applyLights(1); post.render();
 $('#loading').style.display = 'none';
-window.__app = app; window.__SEATS = SEATS; window.__bk = bk; window.__seatStats = seatStats; window.__teleport = teleport; window.__trySit = trySit; window.__openPOV = openPOV; window.__startTour = startTour; window.__loadFile = loadFile; window.__renderer = renderer;
+window.__app = app; window.__fx = fx; window.__SEATS = SEATS; window.__bk = bk; window.__seatStats = seatStats; window.__teleport = teleport; window.__trySit = trySit; window.__openPOV = openPOV; window.__startTour = startTour; window.__loadFile = loadFile; window.__renderer = renderer;
 </script>
 </body>
 </html>
