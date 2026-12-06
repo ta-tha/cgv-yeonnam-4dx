@@ -214,6 +214,7 @@
   <div class="hud-right">
     <div class="menu">
       <button id="mHome">🏠 처음</button>
+      <button id="mMotion" class="primary">🎢 4DX 모션 바로 보기</button>
       <button id="mTicket" style="display:none">🎫 내 티켓</button>
       <button id="mLights">💡 조명</button>
       <button id="mUpload">📁 스크린에 틀기</button>
@@ -226,7 +227,7 @@
   </div>
   <div class="hud-bottom">
     <div class="hint" id="prompt"></div>
-    <div class="hint" id="ctrlHint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>Shift</kbd> 달리기 · 드래그로 둘러보기 · 빈자리 앞에서 <kbd>E</kbd> 앉기</div>
+    <div class="hint" id="ctrlHint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>Shift</kbd> 달리기 · 드래그로 둘러보기 · 빈자리 앞에서 <kbd>E</kbd> 앉기 · 오른쪽 위 <b>🎢 4DX 모션</b> 버튼으로 바로 체험</div>
   </div>
   <input type="file" id="file" accept="image/*,video/*" style="display:none">
 </div>
@@ -695,6 +696,7 @@ function sitAt(s) {
   $('#mStand').style.display = ''; $('#mFx').style.display = ''; $('#prompt').style.display = 'none'; $('#ctrlHint').textContent = '드래그로 둘러보기 · 일어나기 버튼 또는 Esc';
   $('#modeChip').textContent = `착석 · ${s.id}`; $('#seatChip').style.display = ''; $('#seatChip').innerHTML = seatStatsHTML(s, true);
   setHouse(false); startShow();
+  if (app.motionOnSit) { app.motionOnSit = false; startMotionDemo(); }
 }
 function standUp() { if (!app.seated) return; const s = app.seated; app.seated = null; app.mode = 'walk'; teleport(s.x, s.y, s.z - 0.5, app.yaw, 0); $('#mStand').style.display = 'none'; $('#mFx').style.display = 'none'; $('#seatChip').style.display = 'none'; $('#modeChip').textContent = '둘러보기'; $('#ctrlHint').innerHTML = '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>Shift</kbd> 달리기 · 드래그로 둘러보기 · 빈자리 앞에서 <kbd>E</kbd> 앉기'; fxOff(); }
 $('#mStand').onclick = standUp;
@@ -811,17 +813,28 @@ $('#mLights').onclick = () => { setHouse(!app.house); toast(app.house ? '객석 
 function startShow() { if (app.show) return; app.show = true; app.screen.showT = 0; }
 
 // --- 4DX 효과 (착석 중) ---
-const fx = { wind: $('#fx .wind'), water: $('#fx .water'), label: $('#fx .label'), next: 6, cur: null, until: 0 };
+const fx = { wind: $('#fx .wind'), water: $('#fx .water'), label: $('#fx .label'), next: 6, cur: null, until: 0, demo: 0, seq: 0 };
+// 🎢 4DX 모션 바로 보기 — 안 앉아 있으면 추천석(빈자리)에 앉히고, 카운트다운 건너뛰고 10초간 세게
+function pickDemoSeat() { for (const id of ['F6', 'F7', 'E6', 'E7', 'G6', 'G7', 'D6', 'D7', 'H6', 'H7', 'F5', 'F8']) if (!app.occupied.has(id)) return SEAT_BY_ID[id]; return SEATS.find(s => !app.occupied.has(s.id)); }
+function startMotionDemo() {
+  if (app.mode === 'auto') { app.motionOnSit = true; return toast('입장 중 — 내 좌석에 앉는 순간 바로 시작합니다'); }
+  if (app.mode !== 'seated') { const s = pickDemoSeat(); if (!s) return toast('빈 좌석이 없습니다'); teleport(s.x, s.y, s.z - 0.5, 0, 0); app.mode = 'walk'; sitAt(s); }
+  if (!app.fx) { app.fx = true; $('#mFx').textContent = '4DX 효과 ON'; $('#mFx').classList.add('on'); }
+  app.show = true; if (app.screen.kind === 'default') app.screen.showT = Math.max(app.screen.showT, 4.2);
+  fxOff(); fx.demo = 10; fx.next = 0; fx.seq = 0; toast(`🎢 4DX 모션 체험 — ${app.seated.id} 좌석에서 10초간 세게 흔들립니다`, 3500);
+}
+$('#mMotion').onclick = startMotionDemo;
 $('#mFx').onclick = () => { app.fx = !app.fx; $('#mFx').textContent = app.fx ? '4DX 효과 ON' : '4DX 효과 OFF'; $('#mFx').classList.toggle('on', app.fx); if (!app.fx) fxOff(); };
 function fxOff() { fx.wind.style.opacity = 0; fx.water.style.opacity = 0; fx.label.style.opacity = 0; fx.cur = null; }
 function stepFx(dt) {
   if (!(app.mode === 'seated' && app.show && app.fx && app.screen.showT > 4)) { return 0; }
-  const rdt = app.raw ?? dt; fx.next -= rdt;
-  if (fx.next <= 0 && !fx.cur) { fx.cur = Math.random() < 0.6 ? 'wind' : 'water'; fx.until = 1.6 + Math.random() * 1.4; fx[fx.cur].style.opacity = 1; fx.label.textContent = fx.cur === 'wind' ? '💨 바람' : '💧 물'; fx.label.style.opacity = 1; }
-  if (fx.cur) { fx.until -= rdt; if (fx.until <= 0) { fxOff(); fx.next = 4 + Math.random() * 6; } }
-  // 모션: 화면 밝기 변화 + 주기적 흔들림
+  const rdt = app.raw ?? dt; fx.next -= rdt; const demo = fx.demo > 0; if (demo) fx.demo -= rdt;
+  if (fx.next <= 0 && !fx.cur) { fx.cur = (demo ? fx.seq++ % 2 === 0 : Math.random() < 0.6) ? 'wind' : 'water'; fx.until = demo ? 1.4 : 1.6 + Math.random() * 1.4; fx[fx.cur].style.opacity = 1; fx.label.textContent = fx.cur === 'wind' ? '💨 바람' : '💧 물'; fx.label.style.opacity = 1; }
+  if (fx.cur) { fx.until -= rdt; if (fx.until <= 0) { fxOff(); fx.next = demo ? 0.8 : 4 + Math.random() * 6; } }
+  // 모션: 화면 밝기 변화 + 주기적 흔들림 (데모 중엔 3배 세게, 느린 앞뒤 기울임 추가)
   const dl = Math.abs((app.screen.lum ?? 0) - (app.screen.prevLum ?? 0));
-  return 0.012 * Math.sin(app.t * 7.3) + 0.018 * Math.sin(app.t * 2.1) + dl * 0.6;
+  const amp = demo ? 3.2 : 1;
+  return amp * (0.012 * Math.sin(app.t * 7.3) + 0.018 * Math.sin(app.t * 2.1) + (demo ? 0.02 * Math.sin(app.t * 0.9) : 0)) + dl * 0.6;
 }
 
 // --- 안내 표시 + 자동 걷기 ---
