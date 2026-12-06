@@ -133,12 +133,22 @@
   #cmpdivider { position:fixed; top:0; bottom:0; left:50%; width:2px; background:rgba(255,255,255,.35); z-index:11; display:none; }
 
   /* 4DX 효과 오버레이 */
+  /* 4DX 효과 오버레이·효과판 */
   #fx { position:fixed; inset:0; pointer-events:none; z-index:9; }
-  #fx .wind, #fx .water { position:absolute; inset:0; opacity:0; transition:opacity .25s; }
-  #fx .wind { background:linear-gradient(90deg, rgba(180,220,255,.28), transparent 25%, transparent 75%, rgba(180,220,255,.28)); }
-  #fx .water { background:radial-gradient(ellipse at 50% 100%, rgba(120,190,255,.35), transparent 60%); }
-  #fx .label { position:absolute; left:50%; top:14%; transform:translateX(-50%); font-size:28px; font-weight:800; text-shadow:0 2px 20px #000; opacity:0; transition:opacity .25s; }
-
+  #fxc { position:absolute; inset:0; width:100%; height:100%; }
+  #fxchips { position:absolute; left:50%; top:12%; transform:translateX(-50%); display:flex; gap:8px; flex-wrap:wrap; justify-content:center; max-width:80vw; }
+  #fxchips span { background:rgba(10,10,14,.7); border:1px solid rgba(255,255,255,.18); border-radius:999px; padding:6px 12px; font-size:14px; font-weight:700; text-shadow:0 1px 8px #000; backdrop-filter:blur(4px); animation:chip .25s ease-out; }
+  @keyframes chip { from { transform:scale(.6); opacity:0 } to { transform:scale(1); opacity:1 } }
+  #fxpanel { position:fixed; left:12px; bottom:12px; z-index:13; width:min(560px,94vw); background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; display:none; }
+  #fxpanel.show { display:block; }
+  #fxpanel .fxgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:6px; margin:10px 0 8px; }
+  #fxpanel .fxgrid button { padding:7px 6px; font-size:12px; text-align:left; line-height:1.25; position:relative; }
+  #fxpanel .fxgrid button i { font-style:normal; font-size:15px; margin-right:4px; }
+  #fxpanel .fxgrid button.on { border-color:var(--cyan); box-shadow:0 0 0 1px var(--cyan) inset; }
+  #fxpanel .fxgrid button small { display:block; color:var(--mut); font-size:10px; }
+  #fxpanel input[type=range] { width:110px; vertical-align:middle; }
+  #fxgauge { display:flex; gap:10px; font-size:11px; color:var(--mut); font-variant-numeric:tabular-nums; margin-top:6px; }
+  #fxgauge b { color:#fff; }
   /* 드롭존·로딩 */
   #drop { position:fixed; inset:0; z-index:30; display:none; align-items:center; justify-content:center; background:rgba(79,216,255,.18); border:4px dashed var(--cyan); font-size:24px; font-weight:700; pointer-events:none; }
   #drop.show { display:flex; }
@@ -167,7 +177,13 @@
 <div id="loading"><div style="font-weight:800;font-size:18px">CGV 연남 4DX관(1관)</div><div class="bar"><i></i></div><div id="loadmsg" class="mut" style="font-size:13px">three.js · Rapier 불러오는 중…</div></div>
 <div id="toast"></div>
 <div id="drop">여기에 놓으면 스크린에 바로 나옵니다</div>
-<div id="fx"><div class="wind"></div><div class="water"></div><div class="label"></div></div>
+<div id="fx"><canvas id="fxc"></canvas><div id="fxchips"></div></div>
+<div id="fxpanel">
+  <div class="row spread"><b>🎛 4DX 효과판 <span class="mut" style="font-weight:400;font-size:12px">— 누르면 그 효과가 바로 나옵니다</span></b><div class="row"><label style="font-size:12px">세기 <input type="range" id="fxGain" min="0.3" max="1.6" step="0.1" value="1"></label><button class="primary" id="fxSeq">▶ 전체 시연</button><button id="fxStop">■ 정지</button><button id="fxClose">✕</button></div></div>
+  <div class="fxgrid" id="fxgrid"></div>
+  <div id="fxgauge"></div>
+  <small>효과 목록은 CGV 4DX 공식 소개와 4DX 효과 정리(모션 3축·진동·티클러, 바람·비·물·공기·열풍·안개·버블·눈·스트로브·향기)를 따랐습니다. 스웨이&트위스트는 프라임석 전용이라 연남 1관에는 없고 체험용입니다. 향기·열풍은 화면 표시로만 대신합니다.</small>
+</div>
 <div id="cmpdivider"></div>
 
 <!-- 홈 -->
@@ -214,7 +230,8 @@
   <div class="hud-right">
     <div class="menu">
       <button id="mHome">🏠 처음</button>
-      <button id="mMotion" class="primary">🎢 4DX 모션 바로 보기</button>
+      <button id="mMotion" class="primary">🎢 4DX 효과 전체 시연</button>
+      <button id="mPanel" style="display:none">🎛 효과판</button>
       <button id="mTicket" style="display:none">🎫 내 티켓</button>
       <button id="mLights">💡 조명</button>
       <button id="mUpload">📁 스크린에 틀기</button>
@@ -227,7 +244,7 @@
   </div>
   <div class="hud-bottom">
     <div class="hint" id="prompt"></div>
-    <div class="hint" id="ctrlHint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>Shift</kbd> 달리기 · 드래그로 둘러보기 · 빈자리 앞에서 <kbd>E</kbd> 앉기 · 오른쪽 위 <b>🎢 4DX 모션</b> 버튼으로 바로 체험</div>
+    <div class="hint" id="ctrlHint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>Shift</kbd> 달리기 · 드래그로 둘러보기 · 빈자리 앞에서 <kbd>E</kbd> 앉기 · 오른쪽 위 <b>🎢 4DX 효과</b> 버튼으로 바로 체험</div>
   </div>
   <input type="file" id="file" accept="image/*,video/*" style="display:none">
 </div>
@@ -693,12 +710,12 @@ function nearestFreeSeat() {
 function trySit(seat) { if (app.mode !== 'walk') return; const s = seat || nearestFreeSeat(); if (!s) return; if (app.occupied.has(s.id)) return toast(`${s.id}은(는) 다른 관객이 앉아 있습니다`); sitAt(s); }
 function sitAt(s) {
   app.seated = s; app.mode = 'seated'; app.sitFrom = camera.position.clone(); app.sitT = 0; app.yaw = Math.atan2(-(SCREEN.x - s.x), -(SCREEN.z - s.z)); app.pitch = Math.atan2(SCREEN.y - (s.y + EYE_SEAT), s.z - SCREEN.z) * 0.6;
-  $('#mStand').style.display = ''; $('#mFx').style.display = ''; $('#prompt').style.display = 'none'; $('#ctrlHint').textContent = '드래그로 둘러보기 · 일어나기 버튼 또는 Esc';
+  app.seatYaw = app.yaw; $('#mStand').style.display = ''; $('#mFx').style.display = ''; $('#mPanel').style.display = ''; $('#prompt').style.display = 'none'; $('#ctrlHint').textContent = '드래그로 둘러보기 · 일어나기 버튼 또는 Esc';
   $('#modeChip').textContent = `착석 · ${s.id}`; $('#seatChip').style.display = ''; $('#seatChip').innerHTML = seatStatsHTML(s, true);
   setHouse(false); startShow();
   if (app.motionOnSit) { app.motionOnSit = false; startMotionDemo(); }
 }
-function standUp() { if (!app.seated) return; const s = app.seated; app.seated = null; app.mode = 'walk'; teleport(s.x, s.y, s.z - 0.5, app.yaw, 0); $('#mStand').style.display = 'none'; $('#mFx').style.display = 'none'; $('#seatChip').style.display = 'none'; $('#modeChip').textContent = '둘러보기'; $('#ctrlHint').innerHTML = '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>Shift</kbd> 달리기 · 드래그로 둘러보기 · 빈자리 앞에서 <kbd>E</kbd> 앉기'; fxOff(); }
+function standUp() { if (!app.seated) return; const s = app.seated; app.seated = null; app.mode = 'walk'; teleport(s.x, s.y, s.z - 0.5, app.yaw, 0); $('#mStand').style.display = 'none'; $('#mFx').style.display = 'none'; $('#mPanel').style.display = 'none'; $('#fxpanel').classList.remove('show'); $('#seatChip').style.display = 'none'; $('#modeChip').textContent = '둘러보기'; $('#ctrlHint').innerHTML = '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>Shift</kbd> 달리기 · 드래그로 둘러보기 · 빈자리 앞에서 <kbd>E</kbd> 앉기'; fxOff(); }
 $('#mStand').onclick = standUp;
 
 // --- 좌석 시야 수치 ---
@@ -812,30 +829,143 @@ canvas.addEventListener('click', () => { const v = app.screen.video; if (v && v.
 $('#mLights').onclick = () => { setHouse(!app.house); toast(app.house ? '객석 조명 켜짐' : '객석 조명 꺼짐'); };
 function startShow() { if (app.show) return; app.show = true; app.screen.showT = 0; }
 
-// --- 4DX 효과 (착석 중) ---
-const fx = { wind: $('#fx .wind'), water: $('#fx .water'), label: $('#fx .label'), next: 6, cur: null, until: 0, demo: 0, seq: 0 };
-// 🎢 4DX 모션 바로 보기 — 안 앉아 있으면 추천석(빈자리)에 앉히고, 카운트다운 건너뛰고 10초간 세게
+// --- 4DX 효과 엔진 (착석 중) — 모션은 스프링 감쇠로 부드럽게, 환경 효과는 오버레이 캔버스 ---
+const FX_DEFS = [
+  { id: 'heave', name: '히브', sub: '위·아래', group: '모션', icon: '⬍' },
+  { id: 'pitch', name: '피치', sub: '앞·뒤 기울임', group: '모션', icon: '↕' },
+  { id: 'roll', name: '롤', sub: '좌·우 기울임', group: '모션', icon: '↔' },
+  { id: 'sway', name: '스웨이&트위스트', sub: '프라임석 전용', group: '모션', icon: '↻' },
+  { id: 'vibration', name: '진동', sub: '잔떨림', group: '모션', icon: '〰' },
+  { id: 'shaker', name: '셰이커', sub: '강한 떨림', group: '모션', icon: '💥' },
+  { id: 'backtickler', name: '백 티클러', sub: '등 툭툭', group: '좌석', icon: '👆' },
+  { id: 'legtickler', name: '레그 티클러', sub: '다리 간질', group: '좌석', icon: '🦶' },
+  { id: 'wind', name: '바람', sub: '', group: '환경', icon: '💨' },
+  { id: 'rain', name: '레인', sub: '머리 위 물', group: '환경', icon: '🌧' },
+  { id: 'water', name: '워터', sub: '얼굴 물 분사', group: '환경', icon: '💧' },
+  { id: 'rainstorm', name: '레인스톰', sub: '비바람', group: '환경', icon: '⛈' },
+  { id: 'faceair', name: '페이스 에어', sub: '얼굴 앞 공기', group: '환경', icon: '🌬' },
+  { id: 'airshot', name: '에어샷', sub: '귀 옆 공기', group: '환경', icon: '🎯' },
+  { id: 'warmair', name: '열풍', sub: '', group: '환경', icon: '🔥' },
+  { id: 'fog', name: '안개', sub: '', group: '환경', icon: '🌫' },
+  { id: 'bubbles', name: '버블', sub: '', group: '환경', icon: '🫧' },
+  { id: 'snow', name: '눈', sub: '', group: '환경', icon: '❄' },
+  { id: 'strobe', name: '스트로브', sub: '번개', group: '환경', icon: '⚡' },
+  { id: 'scent', name: '향기', sub: '표시만', group: '환경', icon: '🌸' },
+];
+const FX_BY_ID = Object.fromEntries(FX_DEFS.map(d => [d.id, d]));
+const DUR = { heave: 1.8, pitch: 2.2, roll: 2.4, sway: 2.6, vibration: 2.5, shaker: 1.8, backtickler: 1.0, legtickler: 1.8, wind: 4, rain: 5, water: 1.4, rainstorm: 6, faceair: 1.1, airshot: 0.6, warmair: 4, fog: 6, bubbles: 6, snow: 7, strobe: 1.3, scent: 4 };
+const fxc = $('#fxc'), fctx = fxc.getContext('2d');
+function sizeFxc() { fxc.width = innerWidth; fxc.height = innerHeight; } sizeFxc(); addEventListener('resize', sizeFxc);
+const fx = { gain: 1, active: [], P: { wind: [], rain: [], snow: [], bubbles: [], drops: [], puffs: [], scent: [] }, fog: 0, warm: 0, flash: 0, seq: null, autoNext: 5, strobeCd: 0 };
+const chair = { x: { heave: 0, pitch: 0, roll: 0, sway: 0, twist: 0 }, v: { heave: 0, pitch: 0, roll: 0, sway: 0, twist: 0 }, k: { heave: 26, pitch: 18, roll: 18, sway: 22, twist: 16 }, n: [0, 0, 0], jx: 0, jz: 0, jy: 0 };
+const strobeLight = new THREE.PointLight(0xffffff, 0, 30, 1.0); strobeLight.position.set(0, CEIL - 0.6, rowZ(5)); scene.add(strobeLight);
+const smooth = x => x * x * (3 - 2 * x);
+const env = (t, dur, i = 0.25, o = 0.35) => smooth(clamp(t / (dur * i), 0, 1)) * smooth(clamp((dur - t) / (dur * o), 0, 1));
+function trigger(id, amp = 1, opts = {}) {
+  const d = FX_BY_ID[id]; if (!d || !app.fx) return;
+  const e = { id, t: 0, dur: opts.dur || DUR[id], amp: amp * fx.gain, dir: opts.dir ?? (Math.random() < .5 ? -1 : 1) };
+  fx.active.push(e);
+  if (id === 'water') for (let i = 0; i < Math.round(16 * e.amp); i++) fx.P.drops.push({ x: Math.random(), y: Math.random() * 0.8, r: 4 + Math.random() * 14, t: 0, life: 2.5 + Math.random() * 3, vy: 0.02 + Math.random() * 0.08 });
+  if (id === 'airshot' || id === 'faceair') fx.P.puffs.push({ t: 0, side: id === 'airshot' ? e.dir : 0, dur: id === 'airshot' ? 0.5 : 1.0 });
+  if (id === 'rainstorm') { trigger('wind', amp, { dur: 6, dir: e.dir }); trigger('rain', amp, { dur: 6 }); }
+  if (id === 'scent') for (let i = 0; i < 10; i++) fx.P.scent.push({ x: 0.2 + Math.random() * 0.6, y: 0.55 + Math.random() * 0.4, t: -Math.random() * 1.5, s: 14 + Math.random() * 16 });
+  renderChips();
+}
+function clearFx() { fx.active.length = 0; fx.seq = null; for (const k in fx.P) fx.P[k].length = 0; fx.flash = 0; strobeLight.intensity = 0; for (const k in chair.x) { chair.x[k] = 0; chair.v[k] = 0; } renderChips(); }
+function fxOff() { clearFx(); }
+function renderChips() {
+  const ids = [...new Set(fx.active.map(e => e.id))]; const seq = fx.seq ? `<span>▶ 전체 시연 ${Math.min(fx.seq.i, fx.seq.list.length)}/${fx.seq.list.length}</span>` : '';
+  $('#fxchips').innerHTML = seq + ids.map(id => `<span>${FX_BY_ID[id].icon} ${FX_BY_ID[id].name}</span>`).join('');
+  $('#fxgrid')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', ids.includes(b.dataset.id)));
+}
+// 의자 모션: 이벤트가 만드는 부드러운 목표값 → 임계 감쇠 스프링으로 따라감
+function stepChair(rdt) {
+  const T = { heave: 0, pitch: 0, roll: 0, sway: 0, twist: 0 }; let vib = 0, vibF = 20;
+  for (const e of fx.active) {
+    const k = env(e.t, e.dur) * e.amp, w = e.t / e.dur, P2 = Math.PI * 2;
+    switch (e.id) {
+      case 'heave': T.heave += -0.045 * k * Math.sin(P2 * w); break;
+      case 'pitch': T.pitch += e.dir * 0.07 * k * Math.sin(Math.PI * w); break;
+      case 'roll': T.roll += e.dir * 0.085 * k * Math.sin(P2 * w); break;
+      case 'sway': T.sway += e.dir * 0.05 * k * Math.sin(P2 * w); T.twist += e.dir * 0.06 * k * Math.sin(P2 * w + 1.2); break;
+      case 'vibration': vib += 0.5 * k; vibF = 24; break;
+      case 'shaker': vib += 1.1 * k; vibF = 11; T.heave += -0.012 * k * Math.abs(Math.sin(P2 * w * 3)); break;
+      case 'backtickler': T.pitch += 0.022 * k * Math.max(0, Math.sin(P2 * w * 2)); break;
+      case 'legtickler': T.roll += 0.01 * k * Math.sin(P2 * w * 5); vib += 0.12 * k; vibF = 30; break;
+      case 'wind': T.roll += e.dir * 0.012 * k * Math.sin(P2 * w * 1.5); break;
+      case 'water': case 'airshot': T.pitch += -0.012 * k; break;
+      case 'strobe': vib += 0.25 * k; break;
+    }
+  }
+  // 임계 감쇠 스프링 — 프레임이 느려도 발산하지 않게 1/120초 고정 소스텝 (최대 0.25초 처리)
+  let rem = Math.min(rdt, 0.25); const LIM = { heave: 0.08, pitch: 0.12, roll: 0.14, sway: 0.08, twist: 0.1 };
+  while (rem > 0) { const h = Math.min(rem, 1 / 120); rem -= h; for (const key in T) { const kk = chair.k[key], c = 2 * Math.sqrt(kk); const a = kk * (T[key] - chair.x[key]) - c * chair.v[key]; chair.v[key] += a * h; chair.x[key] = clamp(chair.x[key] + chair.v[key] * h, -LIM[key], LIM[key]); } }
+  const f = clamp(rdt * vibF, 0, 1); chair.n = chair.n.map(n => lerp(n, Math.random() - 0.5, f));
+  chair.jx = chair.n[0] * vib * 0.012; chair.jz = chair.n[1] * vib * 0.012; chair.jy = chair.n[2] * vib * 0.006;
+  return chair;
+}
+// 환경 효과 오버레이
+function amount(id) { let a = 0; for (const e of fx.active) if (e.id === id) a = Math.max(a, env(e.t, e.dur) * e.amp); return a; }
+function drawFx(rdt) {
+  const W = fxc.width, H = fxc.height, g = fctx; g.clearRect(0, 0, W, H);
+  for (const e of fx.active) e.t += rdt; const before = fx.active.length; for (let i = fx.active.length - 1; i >= 0; i--) if (fx.active[i].t >= fx.active[i].dur) fx.active.splice(i, 1); if (fx.active.length !== before) renderChips();
+  const P = fx.P;
+  // 바람: 가로 줄무늬 + 양옆 번짐
+  const wind = amount('wind'); const wdir = (fx.active.find(e => e.id === 'wind') || {}).dir || 1;
+  if (wind > 0) for (let i = 0; i < wind * 3; i++) if (Math.random() < 0.9) P.wind.push({ x: wdir > 0 ? -0.1 : 1.1, y: Math.random(), len: 0.08 + Math.random() * 0.18, v: (1.2 + Math.random() * 1.2) * wdir, a: 0.12 + Math.random() * 0.25 });
+  g.lineWidth = 1.5; for (let i = P.wind.length - 1; i >= 0; i--) { const s = P.wind[i]; s.x += s.v * rdt; if (s.x < -0.3 || s.x > 1.3) { P.wind.splice(i, 1); continue; } g.strokeStyle = `rgba(200,225,255,${s.a})`; g.beginPath(); g.moveTo(s.x * W, s.y * H); g.lineTo((s.x - s.len * Math.sign(s.v)) * W, s.y * H + 2); g.stroke(); }
+  if (wind > 0) { const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, `rgba(180,220,255,${0.18 * wind})`); gr.addColorStop(0.3, 'rgba(0,0,0,0)'); gr.addColorStop(0.7, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(180,220,255,${0.18 * wind})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  // 레인: 위에서 떨어지는 물줄기
+  const rain = amount('rain'); if (rain > 0) for (let i = 0; i < rain * 10; i++) if (Math.random() < 0.8) P.rain.push({ x: Math.random(), y: -0.05, v: 1.6 + Math.random() * 0.8, len: 0.03 + Math.random() * 0.05, a: 0.25 + Math.random() * 0.35 });
+  g.lineWidth = 1.2; for (let i = P.rain.length - 1; i >= 0; i--) { const s = P.rain[i]; s.y += s.v * rdt; if (s.y > 1.1) { P.rain.splice(i, 1); continue; } g.strokeStyle = `rgba(190,215,255,${s.a})`; g.beginPath(); g.moveTo(s.x * W, s.y * H); g.lineTo(s.x * W - 6 * wind * wdir, (s.y - s.len) * H); g.stroke(); }
+  // 워터: 렌즈에 맺힌 물방울이 천천히 흘러내림
+  for (let i = P.drops.length - 1; i >= 0; i--) { const d = P.drops[i]; d.t += rdt; d.y += d.vy * rdt * (1 + d.t); if (d.t > d.life) { P.drops.splice(i, 1); continue; } const al = 0.55 * (1 - d.t / d.life); const x = d.x * W, y = d.y * H; const gr = g.createRadialGradient(x - d.r * 0.3, y - d.r * 0.3, 1, x, y, d.r); gr.addColorStop(0, `rgba(255,255,255,${al})`); gr.addColorStop(0.5, `rgba(180,210,255,${al * 0.5})`); gr.addColorStop(1, `rgba(120,160,230,${al * 0.15})`); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, d.r, d.r * 1.3, 0, 0, Math.PI * 2); g.fill(); }
+  // 눈
+  const snow = amount('snow'); if (snow > 0) for (let i = 0; i < snow * 3; i++) if (Math.random() < 0.7) P.snow.push({ x: Math.random(), y: -0.03, v: 0.08 + Math.random() * 0.12, r: 1.5 + Math.random() * 3, ph: Math.random() * 6.28 });
+  for (let i = P.snow.length - 1; i >= 0; i--) { const s = P.snow[i]; s.y += s.v * rdt; s.ph += rdt * 1.5; if (s.y > 1.05) { P.snow.splice(i, 1); continue; } g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc((s.x + Math.sin(s.ph) * 0.02) * W, s.y * H, s.r, 0, Math.PI * 2); g.fill(); }
+  // 버블
+  const bub = amount('bubbles'); if (bub > 0 && Math.random() < bub * 0.5) P.bubbles.push({ x: 0.1 + Math.random() * 0.8, y: 1.05, v: 0.06 + Math.random() * 0.08, r: 8 + Math.random() * 22, ph: Math.random() * 6.28, t: 0, life: 6 + Math.random() * 4 });
+  for (let i = P.bubbles.length - 1; i >= 0; i--) { const b = P.bubbles[i]; b.t += rdt; b.y -= b.v * rdt; b.ph += rdt; if (b.y < -0.1 || b.t > b.life) { P.bubbles.splice(i, 1); continue; } const x = (b.x + Math.sin(b.ph) * 0.03) * W, y = b.y * H; g.strokeStyle = 'rgba(220,240,255,.7)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, b.r, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(x - b.r * 0.35, y - b.r * 0.35, b.r * 0.18, 0, Math.PI * 2); g.fill(); }
+  // 안개 (화면 뿌옇게 + 3D 안개 짙게)
+  fx.fog = lerp(fx.fog, amount('fog'), clamp(rdt * 1.5, 0, 1)); if (fx.fog > 0.01) { g.fillStyle = `rgba(205,212,228,${0.42 * fx.fog})`; g.fillRect(0, 0, W, H); } scene.fog.density = 0.012 + 0.06 * fx.fog;
+  // 열풍 (주황 비네팅)
+  fx.warm = lerp(fx.warm, amount('warmair'), clamp(rdt * 2, 0, 1)); if (fx.warm > 0.01) { const gr = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.9); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(255,120,40,${0.45 * fx.warm})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  // 공기: 퍼져나가는 고리 (페이스 에어=정면, 에어샷=귀 옆)
+  for (let i = P.puffs.length - 1; i >= 0; i--) { const p = P.puffs[i]; p.t += rdt; const k = p.t / p.dur; if (k >= 1) { P.puffs.splice(i, 1); continue; } const cx = p.side === 0 ? W / 2 : (p.side < 0 ? W * 0.08 : W * 0.92), cy = H * 0.5; for (let r = 0; r < 3; r++) { const kk = clamp(k - r * 0.12, 0, 1); g.strokeStyle = `rgba(230,240,255,${0.5 * (1 - kk)})`; g.lineWidth = 3 - r; g.beginPath(); g.arc(cx, cy, 20 + kk * H * 0.6, 0, Math.PI * 2); g.stroke(); } }
+  // 스트로브: 깜빡이는 섬광 + 상영관 조명 번쩍
+  const st = fx.active.find(e => e.id === 'strobe'); if (st) { const on = Math.sin(st.t * 42) > 0.2 ? 1 : 0; const al = on * st.amp * (1 - st.t / st.dur); g.fillStyle = `rgba(255,255,255,${0.75 * al})`; g.fillRect(0, 0, W, H); strobeLight.intensity = 500 * al; } else strobeLight.intensity = 0;
+  // 향기: 떠오르는 꽃잎 표시
+  for (let i = P.scent.length - 1; i >= 0; i--) { const sc = P.scent[i]; sc.t += rdt; if (sc.t < 0) continue; if (sc.t > 3) { P.scent.splice(i, 1); continue; } g.globalAlpha = Math.sin(Math.PI * sc.t / 3); g.font = `${sc.s}px serif`; g.fillText('🌸', sc.x * W + Math.sin(sc.t * 2) * 12, (sc.y - sc.t * 0.08) * H); g.globalAlpha = 1; }
+  // 전체 시연 진행
+  if (fx.seq) { fx.seq.t += rdt; while (fx.seq.i < fx.seq.list.length && fx.seq.list[fx.seq.i][0] <= fx.seq.t) { const [, id, amp] = fx.seq.list[fx.seq.i++]; trigger(id, amp); } if (fx.seq.i >= fx.seq.list.length && fx.seq.t > fx.seq.list.at(-1)[0] + 6) { fx.seq = null; renderChips(); toast('전체 시연이 끝났습니다 — 효과판에서 하나씩 눌러볼 수 있습니다'); } }
+  // 상영 중 자동 연출 (전체 시연 중엔 쉼)
+  if (app.mode === 'seated' && app.show && app.fx && !fx.seq && app.screen.showT > 4) {
+    fx.autoNext -= rdt; fx.strobeCd -= rdt;
+    if (fx.autoNext <= 0) { const pool = ['heave', 'pitch', 'roll', 'vibration', 'wind', 'water', 'backtickler', 'rain', 'fog', 'bubbles', 'snow', 'warmair', 'faceair', 'airshot', 'legtickler', 'shaker']; trigger(pool[Math.floor(Math.random() * pool.length)], 0.45 + Math.random() * 0.35); fx.autoNext = 4 + Math.random() * 6; }
+    const dl = Math.abs((app.screen.lum ?? 0) - (app.screen.prevLum ?? 0)); if (dl > 0.3 && fx.strobeCd <= 0) { trigger('strobe', 0.8); trigger('vibration', 0.6); fx.strobeCd = 8; }
+  }
+  // 게이지
+  if ($('#fxpanel').classList.contains('show')) $('#fxgauge').innerHTML = `히브 <b>${(chair.x.heave * 100).toFixed(1)}cm</b> 피치 <b>${(chair.x.pitch * 57.3).toFixed(1)}°</b> 롤 <b>${(chair.x.roll * 57.3).toFixed(1)}°</b> 스웨이 <b>${(chair.x.sway * 100).toFixed(1)}cm</b> 트위스트 <b>${(chair.x.twist * 57.3).toFixed(1)}°</b> 진동 <b>${(Math.abs(chair.jx) * 1000).toFixed(0)}</b>`;
+}
+// 전체 시연 안무 (부드럽게 하나씩, 약 48초)
+const FX_SEQ = [[0, 'heave', 0.8], [2, 'pitch', 0.8], [4.5, 'roll', 0.8], [7, 'sway', 0.8], [10, 'vibration', 0.7], [12.5, 'shaker', 0.8], [14.5, 'backtickler', 1], [16, 'legtickler', 1], [18, 'wind', 0.9], [21, 'rain', 0.9], [24, 'water', 1], [26, 'faceair', 1], [27.5, 'airshot', 1], [28.5, 'warmair', 0.9], [31.5, 'fog', 0.9], [35, 'bubbles', 0.9], [38.5, 'snow', 0.9], [42.5, 'strobe', 1], [44, 'scent', 1], [46, 'rainstorm', 0.9]];
 function pickDemoSeat() { for (const id of ['F6', 'F7', 'E6', 'E7', 'G6', 'G7', 'D6', 'D7', 'H6', 'H7', 'F5', 'F8']) if (!app.occupied.has(id)) return SEAT_BY_ID[id]; return SEATS.find(s => !app.occupied.has(s.id)); }
-function startMotionDemo() {
-  if (app.mode === 'auto') { app.motionOnSit = true; return toast('입장 중 — 내 좌석에 앉는 순간 바로 시작합니다'); }
-  if (app.mode !== 'seated') { const s = pickDemoSeat(); if (!s) return toast('빈 좌석이 없습니다'); teleport(s.x, s.y, s.z - 0.5, 0, 0); app.mode = 'walk'; sitAt(s); }
+function ensureSeated() {
+  if (app.mode === 'auto') { app.motionOnSit = true; toast('입장 중 — 내 좌석에 앉는 순간 바로 시작합니다'); return false; }
+  if (app.mode !== 'seated') { const s = pickDemoSeat(); if (!s) { toast('빈 좌석이 없습니다'); return false; } teleport(s.x, s.y, s.z - 0.5, 0, 0); app.mode = 'walk'; sitAt(s); if (app.motionOnSit) return false; }
   if (!app.fx) { app.fx = true; $('#mFx').textContent = '4DX 효과 ON'; $('#mFx').classList.add('on'); }
   app.show = true; if (app.screen.kind === 'default') app.screen.showT = Math.max(app.screen.showT, 4.2);
-  fxOff(); fx.demo = 10; fx.next = 0; fx.seq = 0; toast(`🎢 4DX 모션 체험 — ${app.seated.id} 좌석에서 10초간 세게 흔들립니다`, 3500);
+  return true;
 }
+function startMotionDemo() { if (!ensureSeated()) return; clearFx(); fx.seq = { t: 0, i: 0, list: FX_SEQ }; $('#fxpanel').classList.add('show'); renderChips(); toast(`🎢 4DX 효과 전체 시연 — ${app.seated.id} 좌석, 20가지를 48초 동안 차례로`, 3500); }
 $('#mMotion').onclick = startMotionDemo;
-$('#mFx').onclick = () => { app.fx = !app.fx; $('#mFx').textContent = app.fx ? '4DX 효과 ON' : '4DX 효과 OFF'; $('#mFx').classList.toggle('on', app.fx); if (!app.fx) fxOff(); };
-function fxOff() { fx.wind.style.opacity = 0; fx.water.style.opacity = 0; fx.label.style.opacity = 0; fx.cur = null; }
-function stepFx(dt) {
-  if (!(app.mode === 'seated' && app.show && app.fx && app.screen.showT > 4)) { return 0; }
-  const rdt = app.raw ?? dt; fx.next -= rdt; const demo = fx.demo > 0; if (demo) fx.demo -= rdt;
-  if (fx.next <= 0 && !fx.cur) { fx.cur = (demo ? fx.seq++ % 2 === 0 : Math.random() < 0.6) ? 'wind' : 'water'; fx.until = demo ? 1.4 : 1.6 + Math.random() * 1.4; fx[fx.cur].style.opacity = 1; fx.label.textContent = fx.cur === 'wind' ? '💨 바람' : '💧 물'; fx.label.style.opacity = 1; }
-  if (fx.cur) { fx.until -= rdt; if (fx.until <= 0) { fxOff(); fx.next = demo ? 0.8 : 4 + Math.random() * 6; } }
-  // 모션: 화면 밝기 변화 + 주기적 흔들림 (데모 중엔 3배 세게, 느린 앞뒤 기울임 추가)
-  const dl = Math.abs((app.screen.lum ?? 0) - (app.screen.prevLum ?? 0));
-  const amp = demo ? 3.2 : 1;
-  return amp * (0.012 * Math.sin(app.t * 7.3) + 0.018 * Math.sin(app.t * 2.1) + (demo ? 0.02 * Math.sin(app.t * 0.9) : 0)) + dl * 0.6;
-}
+$('#mPanel').onclick = () => { if (!ensureSeated()) return; $('#fxpanel').classList.toggle('show'); };
+$('#fxClose').onclick = () => $('#fxpanel').classList.remove('show');
+$('#fxSeq').onclick = startMotionDemo; $('#fxStop').onclick = () => { clearFx(); toast('효과 정지'); };
+$('#fxGain').oninput = e => { fx.gain = +e.target.value; };
+$('#fxgrid').innerHTML = FX_DEFS.map(d => `<button data-id="${d.id}" title="${d.group}"><i>${d.icon}</i>${d.name}<small>${d.sub || d.group}</small></button>`).join('');
+$('#fxgrid').querySelectorAll('button').forEach(b => b.onclick = () => { if (!ensureSeated()) return; trigger(b.dataset.id, 1); });
+$('#mFx').onclick = () => { app.fx = !app.fx; $('#mFx').textContent = app.fx ? '4DX 효과 ON' : '4DX 효과 OFF'; $('#mFx').classList.toggle('on', app.fx); if (!app.fx) clearFx(); };
 
 // --- 안내 표시 + 자동 걷기 ---
 const markerGeo = new THREE.PlaneGeometry(0.5, 0.5); const markerMat = new THREE.MeshBasicMaterial({ map: textTexture('▲', 128, 128, 'rgba(0,0,0,0)', '#4fd8ff'), transparent: true, opacity: 0.95, depthWrite: false, fog: false }); markerMat.map = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.clearRect(0, 0, 128, 128); g.fillStyle = '#4fd8ff'; g.beginPath(); g.moveTo(64, 14); g.lineTo(114, 80); g.lineTo(64, 60); g.lineTo(14, 80); g.closePath(); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -880,14 +1010,16 @@ function loop(now) {
   raf = requestAnimationFrame(loop);
   const raw = Math.min(1, (now - last) / 1000); const dt = Math.min(0.05, raw); last = now; app.t += dt; app.raw = raw;
   app.lightVal = lerp(app.lightVal, app.lightTarget, Math.min(1, dt * 1.8)); applyLights(app.lightVal);
-  drawScreen(dt);
+  drawScreen(dt); drawFx(app.raw ?? dt);
   const m = app.mode;
   if (m === 'walk') { stepPlayer(dt); const s = nearestFreeSeat(); const pr = $('#prompt'); if (s && !app.occupied.has(s.id)) { pr.style.display = ''; pr.textContent = `E — ${s.id} 좌석에 앉기`; } else if (s) { pr.style.display = ''; pr.textContent = `${s.id} — 다른 관객이 앉아 있습니다`; } else pr.style.display = 'none'; }
   else if (m === 'auto') { stepAuto(dt); }
   else if (m === 'seated') {
     const s = app.seated; const eye = new THREE.Vector3(s.x, s.y + EYE_SEAT, s.z + 0.1);
     if (app.sitT < 1) { app.sitT = Math.min(1, app.sitT + dt * 1.6); const k = app.sitT * app.sitT * (3 - 2 * app.sitT); camera.position.lerpVectors(app.sitFrom, eye, k); } else camera.position.copy(eye);
-    const shake = stepFx(dt); camera.rotation.set(0, 0, 0, 'YXZ'); camera.rotation.y = app.yaw + shake * 0.5; camera.rotation.x = app.pitch + shake; camera.rotation.z = shake * 0.4;
+    const c = stepChair(app.raw ?? dt); const sy = app.seatYaw ?? app.yaw;
+    camera.position.x += c.x.sway * Math.cos(sy); camera.position.z -= c.x.sway * Math.sin(sy); camera.position.y += c.x.heave + c.jy;
+    camera.rotation.set(0, 0, 0, 'YXZ'); camera.rotation.y = app.yaw + c.x.twist; camera.rotation.x = app.pitch + c.x.pitch + c.jx; camera.rotation.z = c.x.roll + c.jz;
     body.setNextKinematicTranslation({ x: s.x, y: s.y + PLAYER.hh + PLAYER.r + 0.05, z: s.z - 0.5 }); world.step();
   }
   else if (m === 'pov') { seatCam(camera, app.povSeat, app.yaw, app.pitch); }
@@ -906,7 +1038,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 // 첫 프레임을 그려 셰이더를 미리 컴파일 (로딩 화면 뒤에서)
 drawScreen(0); applyLights(1); post.render();
 $('#loading').style.display = 'none';
-window.__app = app; window.__fx = fx; window.__SEATS = SEATS; window.__bk = bk; window.__seatStats = seatStats; window.__teleport = teleport; window.__trySit = trySit; window.__openPOV = openPOV; window.__startTour = startTour; window.__loadFile = loadFile; window.__renderer = renderer;
+window.__app = app; window.__fx = fx; window.__chair = chair; window.__trigger = trigger; window.__SEATS = SEATS; window.__bk = bk; window.__seatStats = seatStats; window.__teleport = teleport; window.__trySit = trySit; window.__openPOV = openPOV; window.__startTour = startTour; window.__loadFile = loadFile; window.__renderer = renderer;
 </script>
 </body>
 </html>
